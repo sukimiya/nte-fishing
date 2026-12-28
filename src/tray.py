@@ -1,126 +1,161 @@
-# src/tray.py
-import os
-import time
-import threading
+"""System-tray entry point and F12 toggle hook."""
+
+from __future__ import annotations
+
 import ctypes
 import ctypes.wintypes
+import threading
+
 import pystray
 from PIL import Image, ImageDraw
-import config
+
+from src.i18n import (
+    format_status,
+    get_ui_preference,
+    set_ui_language,
+    t,
+    tray_labels,
+)
 from src.main import FishingBot
+from src.settings import settings
 
-_VK_F12 = 0x7B
+VK_F12 = 0x7B
+WH_KEYBOARD_LL = 13
+WM_KEYDOWN = 0x0100
 
-# ── 诊断日志 ──────────────────────────────────────────
-_DIAG_DIR = os.path.join(os.environ.get('LOCALAPPDATA', '.'), 'nte-fishing')
-os.makedirs(_DIAG_DIR, exist_ok=True)
-_DIAG_LOG = os.path.join(_DIAG_DIR, 'diag.log')
-
-
-def _diag(msg: str):
-    with open(_DIAG_LOG, 'a', encoding='utf-8') as f:
-        f.write(f"{time.strftime('%H:%M:%S')} {msg}\n")
+_HOOK_LPARAM = ctypes.c_ssize_t
+_CALL_NEXT_ARGS = [ctypes.c_void_p, ctypes.c_int, ctypes.c_uint, _HOOK_LPARAM]
 
 
-# ── 全局 F12 热键：WH_KEYBOARD_LL 低层键盘钩子 ──────
-
-class _KBDLLHOOKSTRUCT(ctypes.Structure):
-    _fields_ = [
-        ("vkCode",      ctypes.c_uint32),
-        ("scanCode",    ctypes.c_uint32),
-        ("flags",       ctypes.c_uint32),
-        ("time",        ctypes.c_uint32),
-        ("dwExtraInfo", ctypes.c_size_t),
-    ]
-
-# 64-bit Windows: lParam = LPARAM = LONG_PTR = 8 字节
-_HOOKPROC = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_int, ctypes.c_uint, ctypes.c_ssize_t)
-_WH_KEYBOARD_LL = 13
-_WM_KEYDOWN = 0x0100
+def _configure_call_next_hook(function):
+    """Declare the pointer-sized Win32 signature used by CallNextHookEx."""
+    function.restype = _HOOK_LPARAM
+    function.argtypes = _CALL_NEXT_ARGS
+    return function
 
 
-def _start_ll_hook(on_f12):
-    """在后台线程安装 WH_KEYBOARD_LL 钩子 + 消息循环。"""
-    # 64-bit 修复：显式声明 CallNextHookEx 参数类型
-    _CallNextHookEx = ctypes.windll.user32.CallNextHookEx
-    _CallNextHookEx.restype = ctypes.c_long
-    _CallNextHookEx.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_uint, ctypes.c_ssize_t]
+class KeyboardHook:
+    def __init__(self, callback):
+        self.callback = callback
+        self.thread: threading.Thread | None = None
 
-    @_HOOKPROC
-    def _proc(nCode, wParam, lParam):
-        if nCode >= 0 and wParam == _WM_KEYDOWN:
-            kb = ctypes.cast(lParam, ctypes.POINTER(_KBDLLHOOKSTRUCT)).contents
-            if kb.vkCode == _VK_F12:
-                on_f12()
-        return _CallNextHookEx(None, nCode, wParam, lParam)
+    def start(self) -> None:
+        hook_proc_type = ctypes.WINFUNCTYPE(
+            _HOOK_LPARAM, ctypes.c_int, ctypes.c_uint, _HOOK_LPARAM
+        )
+        call_next = _configure_call_next_hook(ctypes.windll.user32.CallNextHookEx)
 
-    def _thread():
-        hook = ctypes.windll.user32.SetWindowsHookExW(
-            _WH_KEYBOARD_LL, _proc, None, 0)
-        if not hook:
-            _diag(f"WH_KEYBOARD_LL 安装失败 (err={ctypes.windll.kernel32.GetLastError()})")
-            return
-        _diag("WH_KEYBOARD_LL 钩子已安装")
-        msg = ctypes.wintypes.MSG()
-        while ctypes.windll.user32.GetMessageW(ctypes.byref(msg), None, 0, 0) != 0:
-            ctypes.windll.user32.TranslateMessage(ctypes.byref(msg))
-            ctypes.windll.user32.DispatchMessageW(ctypes.byref(msg))
-        ctypes.windll.user32.UnhookWindowsHookEx(hook)
-        _diag("WH_KEYBOARD_LL 钩子已卸载")
+        class KeyboardData(ctypes.Structure):
+            _fields_ = [("vkCode", ctypes.c_uint32), ("scanCode", ctypes.c_uint32),
+                        ("flags", ctypes.c_uint32), ("time", ctypes.c_uint32),
+                        ("dwExtraInfo", ctypes.c_size_t)]
 
-    t = threading.Thread(target=_thread, daemon=True)
-    t.start()
-    return t
+        @hook_proc_type
+        def procedure(code, message, pointer):
+            if code >= 0 and message == WM_KEYDOWN:
+                data = ctypes.cast(ctypes.c_void_p(pointer), ctypes.POINTER(KeyboardData)).contents
+                if data.vkCode == VK_F12:
+                    self.callback()
+            return call_next(None, code, message, pointer)
 
+        def run() -> None:
+            hook = ctypes.windll.user32.SetWindowsHookExW(WH_KEYBOARD_LL, procedure, None, 0)
+            if not hook:
+                return
+            msg = ctypes.wintypes.MSG()
+            while ctypes.windll.user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+                ctypes.windll.user32.TranslateMessage(ctypes.byref(msg))
+                ctypes.windll.user32.DispatchMessageW(ctypes.byref(msg))
+            ctypes.windll.user32.UnhookWindowsHookEx(hook)
 
-# ── 托盘图标 ──────────────────────────────────────────
-
-def _make_icon(color: str) -> Image.Image:
-    img = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
-    draw.ellipse((4, 4, 28, 28), fill=color)
-    return img
+        self.thread = threading.Thread(target=run, daemon=True, name="f12-hook")
+        self.thread.start()
 
 
-def run_tray():
-    _diag("run_tray() 开始")
+def _icon(color: str) -> Image.Image:
+    image = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    ImageDraw.Draw(image).ellipse((4, 4, 28, 28), fill=color)
+    return image
+
+
+def tray_menu_labels(status: str = "Stopped") -> dict[str, str]:
+    labels = tray_labels()
+    labels["tooltip"] = f"{t('app.name')} - {format_status(status)}"
+    return labels
+
+
+def _language_choices() -> tuple[tuple[str, str], ...]:
+    labels = tray_labels()
+    return (
+        ("auto", labels["follow_system"]),
+        ("en", "English"),
+        ("zh-CN", "简体中文"),
+        ("zh-TW", "繁體中文"),
+    )
+
+
+def run_tray() -> None:
+    set_ui_language(settings.ui_language)
     bot = FishingBot()
     icon_ref: list[pystray.Icon] = []
 
-    def on_toggle(source: str = ""):
-        _diag(f"on_toggle source={source}")
-        bot.toggle()
+    def refresh_icon() -> None:
         if icon_ref:
-            icon_ref[0].icon = _make_icon('green' if bot.is_running else 'gray')
-            icon_ref[0].title = f"NTE Fishing Bot — {bot.status}"
-        _diag(f"  is_running={bot.is_running} status={bot.status}")
+            icon_ref[0].icon = _icon("green" if bot.is_running else "gray")
+            icon_ref[0].title = tray_menu_labels(bot.status)["tooltip"]
 
-    def on_toggle_menu(icon, item):
-        on_toggle(source="menu")
+    def rebuild_menu() -> None:
+        if icon_ref:
+            icon_ref[0].menu = build_menu()
+            icon_ref[0].update_menu()
+            refresh_icon()
 
-    def on_toggle_preview(icon, item):
+    def toggle(_icon=None, _item=None) -> None:
+        bot.toggle()
+        refresh_icon()
+
+    def toggle_preview(_icon=None, _item=None) -> None:
         bot.toggle_preview()
 
-    def on_quit(icon, item):
+    def quit_app(icon, _item) -> None:
         bot.stop()
         icon.stop()
 
-    icon = pystray.Icon(
-        name="NTE Fishing Bot",
-        icon=_make_icon('gray'),
-        title="NTE Fishing Bot — 已停止",
-        menu=pystray.Menu(
-            pystray.MenuItem("开始/暂停", on_toggle_menu, default=True),
-            pystray.MenuItem("调试窗口", on_toggle_preview,
-                             checked=lambda icon: bot.preview_enabled),
-            pystray.MenuItem("退出", on_quit),
+    def set_language(code: str):
+        def handler(_icon=None, _item=None) -> None:
+            set_ui_language(code)
+            rebuild_menu()
+
+        return handler
+
+    def build_menu() -> pystray.Menu:
+        labels = tray_labels()
+        language_items = [
+            pystray.MenuItem(
+                title,
+                set_language(code),
+                checked=lambda _item, selected=code: get_ui_preference() == selected,
+                radio=True,
+            )
+            for code, title in _language_choices()
+        ]
+        return pystray.Menu(
+            pystray.MenuItem(labels["toggle"], toggle, default=True),
+            pystray.MenuItem(
+                labels["preview"],
+                toggle_preview,
+                checked=lambda _icon: bot.preview_enabled,
+            ),
+            pystray.MenuItem(labels["language"], pystray.Menu(*language_items)),
+            pystray.MenuItem(labels["quit"], quit_app),
         )
+
+    icon = pystray.Icon(
+        t("app.name"),
+        _icon("gray"),
+        tray_menu_labels(bot.status)["tooltip"],
+        build_menu(),
     )
     icon_ref.append(icon)
-
-    # WH_KEYBOARD_LL 钩子（编译 exe 中最可靠的全局热键方案）
-    _start_ll_hook(lambda: on_toggle(source="ll_hook"))
-
-    _diag("主线程进入 icon.run()")
+    KeyboardHook(toggle).start()
     icon.run()
-    _diag("icon.run() 返回，退出")
