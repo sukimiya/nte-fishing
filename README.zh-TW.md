@@ -1,6 +1,6 @@
 # nte-fishing
 
-[English](README.md)
+[English](README.md) | [简体中文](README.zh-CN.md)
 
 適用於異環／异环與 NTE 的 Windows 自動釣魚工具。程式會動態尋找遊戲
 視窗、在背景擷取畫面，並透過精簡的狀態機執行完整釣魚流程。
@@ -16,6 +16,8 @@ uv run run.py
 
 `run.py` 是正式入口。可從系統匣選單或按 F12 啟動／停止。關閉 OpenCV
 預覽視窗只會停用預覽，不會讓釣魚操作停止。
+
+系統匣選單預設跟隨系統語言，也可在選單中切換 English、简体中文或繁體中文。
 
 ## 運作流程
 
@@ -46,6 +48,19 @@ SEND_ACTIVATION_HINTS=false  # 實驗性的 WM_ACTIVATE/WM_SETFOCUS 提示
 
 `sendmessage` 與 `postmessage` 可以對背景 HWND 發送訊息，但遊戲仍可能在
 非前景時主動忽略輸入。`foreground` 會先啟用遊戲視窗，再使用 SendInput。
+
+### 介面語言
+
+系統匣選單、系統匣提示與預覽視窗標題使用獨立的介面語言，與遊戲視窗語言
+映射無關：
+
+```env
+UI_LANGUAGE=auto   # auto、en、zh-CN、zh-TW
+```
+
+`auto` 會依系統地區設定選擇 English、简体中文或繁體中文。也可寫成 `zh`、
+`zh-Hans`、`zhtw`、`zh-Hant` 等常見別名。執行中還可透過系統匣「語言」
+子選單即時切換。
 
 ### 語言與結算模板
 
@@ -82,6 +97,8 @@ src/detector.py         單 frame、按需執行的 CV probes
 src/runtime.py          capture／decision／input loop 與 debug render
 src/padinput.py         輸入後端及 A/D／方向鍵配置
 src/capture.py          HWND 更新與畫面擷取
+src/i18n.py             系統匣與介面文案的多語言支援
+src/tray.py             系統匣選單與 F12 熱鍵
 run.py                  正式入口
 ```
 

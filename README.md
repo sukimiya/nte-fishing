@@ -1,6 +1,6 @@
 # nte-fishing
 
-[繁體中文](README.zh-TW.md)
+[简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md)
 
 A Windows fishing helper for 异环/異環 and NTE. It locates the game window
 dynamically, captures it in the background, and drives the fishing loop through
@@ -18,6 +18,9 @@ uv run run.py
 `run.py` is the production entry point. Use the tray menu or F12 to start and
 stop the runtime. Closing the OpenCV preview only disables the preview; it does
 not stop fishing.
+
+The tray menu follows the system language by default. You can also switch
+between English, Simplified Chinese, and Traditional Chinese from the tray.
 
 ## How it works
 
@@ -51,6 +54,20 @@ SEND_ACTIVATION_HINTS=false  # experimental WM_ACTIVATE/WM_SETFOCUS hints
 `sendmessage` and `postmessage` can target a background HWND, but a game may
 still ignore input while it is not foreground. `foreground` uses SendInput after
 activating the game window.
+
+### UI language
+
+Tray labels, the tray tooltip, and the preview window title use a UI language
+that is independent of the game-window language map:
+
+```env
+UI_LANGUAGE=auto   # auto, en, zh-CN, zh-TW
+```
+
+`auto` picks English, Simplified Chinese, or Traditional Chinese from the
+system locale. Common aliases such as `zh`, `zh-Hans`, `zhtw`, and `zh-Hant`
+are accepted. The tray **Language** submenu can also switch languages at
+runtime.
 
 ### Languages and result templates
 
@@ -88,6 +105,8 @@ src/detector.py         single-frame lazy CV probes
 src/runtime.py          capture/decision/input loop and debug rendering
 src/padinput.py         input backend and A/D or arrow assignment
 src/capture.py          HWND discovery integration and frame capture
+src/i18n.py             tray and UI string localization
+src/tray.py             system tray menu and F12 hotkey
 run.py                  production entry point
 ```
 

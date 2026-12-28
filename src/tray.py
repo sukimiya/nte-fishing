@@ -9,7 +9,15 @@ import threading
 import pystray
 from PIL import Image, ImageDraw
 
+from src.i18n import (
+    format_status,
+    get_ui_preference,
+    set_ui_language,
+    t,
+    tray_labels,
+)
 from src.main import FishingBot
+from src.settings import settings
 
 VK_F12 = 0x7B
 WH_KEYBOARD_LL = 13
@@ -70,14 +78,37 @@ def _icon(color: str) -> Image.Image:
     return image
 
 
+def tray_menu_labels(status: str = "Stopped") -> dict[str, str]:
+    labels = tray_labels()
+    labels["tooltip"] = f"{t('app.name')} - {format_status(status)}"
+    return labels
+
+
+def _language_choices() -> tuple[tuple[str, str], ...]:
+    labels = tray_labels()
+    return (
+        ("auto", labels["follow_system"]),
+        ("en", "English"),
+        ("zh-CN", "简体中文"),
+        ("zh-TW", "繁體中文"),
+    )
+
+
 def run_tray() -> None:
+    set_ui_language(settings.ui_language)
     bot = FishingBot()
     icon_ref: list[pystray.Icon] = []
 
     def refresh_icon() -> None:
         if icon_ref:
             icon_ref[0].icon = _icon("green" if bot.is_running else "gray")
-            icon_ref[0].title = f"NTE Fishing Bot - {bot.status}"
+            icon_ref[0].title = tray_menu_labels(bot.status)["tooltip"]
+
+    def rebuild_menu() -> None:
+        if icon_ref:
+            icon_ref[0].menu = build_menu()
+            icon_ref[0].update_menu()
+            refresh_icon()
 
     def toggle(_icon=None, _item=None) -> None:
         bot.toggle()
@@ -90,15 +121,40 @@ def run_tray() -> None:
         bot.stop()
         icon.stop()
 
+    def set_language(code: str):
+        def handler(_icon=None, _item=None) -> None:
+            set_ui_language(code)
+            rebuild_menu()
+
+        return handler
+
+    def build_menu() -> pystray.Menu:
+        labels = tray_labels()
+        language_items = [
+            pystray.MenuItem(
+                title,
+                set_language(code),
+                checked=lambda _item, selected=code: get_ui_preference() == selected,
+                radio=True,
+            )
+            for code, title in _language_choices()
+        ]
+        return pystray.Menu(
+            pystray.MenuItem(labels["toggle"], toggle, default=True),
+            pystray.MenuItem(
+                labels["preview"],
+                toggle_preview,
+                checked=lambda _icon: bot.preview_enabled,
+            ),
+            pystray.MenuItem(labels["language"], pystray.Menu(*language_items)),
+            pystray.MenuItem(labels["quit"], quit_app),
+        )
+
     icon = pystray.Icon(
-        "NTE Fishing Bot",
+        t("app.name"),
         _icon("gray"),
-        "NTE Fishing Bot - 已停止",
-        pystray.Menu(
-            pystray.MenuItem("啟動／停止", toggle, default=True),
-            pystray.MenuItem("預覽視窗", toggle_preview, checked=lambda _icon: bot.preview_enabled),
-            pystray.MenuItem("結束", quit_app),
-        ),
+        tray_menu_labels(bot.status)["tooltip"],
+        build_menu(),
     )
     icon_ref.append(icon)
     KeyboardHook(toggle).start()

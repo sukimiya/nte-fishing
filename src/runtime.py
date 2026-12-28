@@ -11,6 +11,7 @@ import numpy as np
 
 from src.capture import WindowCapture
 from src.detector import FrameProbe, ProbeTrace, StateDetector
+from src.i18n import t
 from src.padinput import PAD_INPUT
 from src.settings import settings
 from src.state_machine import Action, MachineState, StateMachine
@@ -308,7 +309,7 @@ class FishingRuntime:
         PAD_INPUT.reset()
 
     def _display_loop(self) -> None:
-        window_name = "NTE Fishing Bot"
+        window_name = t("preview.title")
         shown = False
         while not self._stop_event.is_set():
             if not self._preview_enabled:

@@ -26,3 +26,19 @@ def test_default_languages_map_to_existing_assets(monkeypatch):
     assert configured.profiles[0].title_aliases == ("异环", "異環")
     assert configured.profiles[1].title_aliases == ("NTE",)
     assert all(profile.result_template.is_file() for profile in configured.profiles)
+
+
+def test_ui_language_defaults_to_auto(monkeypatch):
+    monkeypatch.delenv("UI_LANGUAGE", raising=False)
+
+    configured = load_settings()
+
+    assert configured.ui_language == "auto"
+
+
+def test_ui_language_reads_explicit_setting(monkeypatch):
+    monkeypatch.setenv("UI_LANGUAGE", "zh-CN")
+
+    configured = load_settings()
+
+    assert configured.ui_language == "zh-CN"

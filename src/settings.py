@@ -66,6 +66,7 @@ class Settings:
     input_assignment: str
     send_activation_hints: bool
     show_preview: bool
+    ui_language: str
     startup_delay_sec: int
     bar_y_start_ratio: float
     bar_y_end_ratio: float
@@ -134,6 +135,7 @@ def load_settings() -> Settings:
         input_assignment=_env("INPUT_ASSIGNMENT", "ad").lower(),
         send_activation_hints=_bool("SEND_ACTIVATION_HINTS", False),
         show_preview=_bool("SHOW_PREVIEW_WINDOW", True),
+        ui_language=_env("UI_LANGUAGE", "auto"),
         startup_delay_sec=_int("STARTUP_DELAY_SEC", 5),
         bar_y_start_ratio=_float("BAR_Y_START_RATIO", 0.03),
         bar_y_end_ratio=_float("BAR_Y_END_RATIO", 0.12),

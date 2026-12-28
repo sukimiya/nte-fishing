@@ -1,6 +1,7 @@
 import ctypes
 
-from src.tray import _configure_call_next_hook
+from src.i18n import set_ui_language
+from src.tray import _configure_call_next_hook, tray_menu_labels
 
 
 def test_call_next_hook_uses_pointer_sized_lparam():
@@ -16,3 +17,28 @@ def test_call_next_hook_uses_pointer_sized_lparam():
 
     assert configured.restype is ctypes.c_ssize_t
     assert configured.argtypes[-1] is ctypes.c_ssize_t
+
+
+def test_tray_menu_labels_follow_simplified_chinese():
+    set_ui_language("zh-CN")
+
+    labels = tray_menu_labels()
+
+    assert labels["toggle"] == "启动／停止"
+    assert labels["preview"] == "预览窗口"
+    assert labels["language"] == "语言"
+    assert labels["quit"] == "退出"
+    assert labels["tooltip"] == "NTE Fishing Bot - 已停止"
+
+
+def test_tray_menu_labels_keep_english_and_traditional_chinese():
+    set_ui_language("en")
+    english = tray_menu_labels()
+    set_ui_language("zh-TW")
+    traditional = tray_menu_labels()
+
+    assert english["toggle"] == "Start / Stop"
+    assert english["quit"] == "Quit"
+    assert traditional["toggle"] == "啟動／停止"
+    assert traditional["preview"] == "預覽視窗"
+    assert traditional["quit"] == "結束"
