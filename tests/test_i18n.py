@@ -58,6 +58,11 @@ def test_resolve_ui_language_prefers_explicit_setting_over_locale(monkeypatch):
     assert resolve_ui_language("not-a-language") == "zh-CN"
 
 
+def test_tray_labels_accept_simplified_chinese_aliases():
+    assert tray_labels("zh-Hans")["toggle"] == "启动／停止"
+    assert tray_labels("zh")["preview"] == "预览窗口"
+
+
 def test_tray_labels_are_localized_for_simplified_chinese():
     labels = tray_labels("zh-CN")
 
@@ -83,9 +88,11 @@ def test_tray_labels_keep_english_and_traditional_chinese():
 
 def test_translate_uses_active_language_and_falls_back_to_english():
     set_ui_language("zh-CN")
-    assert t("menu.toggle") == "启动／停止"
+    try:
+        assert t("menu.toggle") == "启动／停止"
+    finally:
+        set_ui_language("en")
 
-    set_ui_language("en")
     assert t("menu.toggle") == "Start / Stop"
     assert t("missing.key") == "missing.key"
 

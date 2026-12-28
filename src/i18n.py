@@ -42,7 +42,6 @@ _CATALOGS: Final = {
         "menu.language": "Language",
         "menu.quit": "Quit",
         "menu.follow_system": "Follow system",
-        "preview.title": "NTE Fishing Bot",
         "status.stopped": "Stopped",
     },
     "zh-CN": {
@@ -52,7 +51,6 @@ _CATALOGS: Final = {
         "menu.language": "语言",
         "menu.quit": "退出",
         "menu.follow_system": "跟随系统",
-        "preview.title": "NTE 钓鱼助手",
         "status.stopped": "已停止",
     },
     "zh-TW": {
@@ -62,7 +60,6 @@ _CATALOGS: Final = {
         "menu.language": "語言",
         "menu.quit": "結束",
         "menu.follow_system": "跟隨系統",
-        "preview.title": "NTE 釣魚助手",
         "status.stopped": "已停止",
     },
 }
@@ -159,6 +156,9 @@ def _windows_ui_language() -> str | None:
 
 
 def detect_system_ui_language() -> str:
+    windows = _windows_ui_language()
+    if windows:
+        return windows
     for key in ("LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"):
         value = os.environ.get(key)
         if not value:
@@ -170,9 +170,6 @@ def detect_system_ui_language() -> str:
     detected = _language_from_locale_name(locale.getlocale()[0])
     if detected:
         return detected
-    windows = _windows_ui_language()
-    if windows:
-        return windows
     return "en"
 
 
@@ -209,14 +206,23 @@ def _load_preference_from_settings() -> None:
     set_ui_language(settings.ui_language)
 
 
+def _resolve_catalog_language(language: str | None) -> str:
+    if language is None:
+        return get_ui_language()
+    normalized = normalize_ui_language(language)
+    if normalized in SUPPORTED_UI_LANGUAGES:
+        return normalized
+    return "en"
+
+
 def t(key: str, language: str | None = None) -> str:
-    lang = language or get_ui_language()
+    lang = _resolve_catalog_language(language)
     catalog = _CATALOGS.get(lang, _CATALOGS["en"])
     return catalog.get(key) or _CATALOGS["en"].get(key) or key
 
 
 def tray_labels(language: str | None = None) -> dict[str, str]:
-    lang = language or get_ui_language()
+    lang = _resolve_catalog_language(language)
     return {
         "toggle": t("menu.toggle", lang),
         "preview": t("menu.preview", lang),
@@ -229,7 +235,7 @@ def tray_labels(language: str | None = None) -> dict[str, str]:
 
 
 def format_status(raw: str, language: str | None = None) -> str:
-    lang = language or get_ui_language()
+    lang = _resolve_catalog_language(language)
     table = _STATUS_TEXT.get(lang, _STATUS_TEXT["en"])
     text = (raw or "").strip()
     if not text:

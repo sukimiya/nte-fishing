@@ -21,8 +21,10 @@ def test_call_next_hook_uses_pointer_sized_lparam():
 
 def test_tray_menu_labels_follow_simplified_chinese():
     set_ui_language("zh-CN")
-
-    labels = tray_menu_labels()
+    try:
+        labels = tray_menu_labels()
+    finally:
+        set_ui_language("en")
 
     assert labels["toggle"] == "启动／停止"
     assert labels["preview"] == "预览窗口"
@@ -35,7 +37,10 @@ def test_tray_menu_labels_keep_english_and_traditional_chinese():
     set_ui_language("en")
     english = tray_menu_labels()
     set_ui_language("zh-TW")
-    traditional = tray_menu_labels()
+    try:
+        traditional = tray_menu_labels()
+    finally:
+        set_ui_language("en")
 
     assert english["toggle"] == "Start / Stop"
     assert english["quit"] == "Quit"

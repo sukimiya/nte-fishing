@@ -57,8 +57,8 @@ activating the game window.
 
 ### UI language
 
-Tray labels, the tray tooltip, and the preview window title use a UI language
-that is independent of the game-window language map:
+Tray labels and the tray tooltip use a UI language that is independent of the
+game-window language map:
 
 ```env
 UI_LANGUAGE=auto   # auto, en, zh-CN, zh-TW

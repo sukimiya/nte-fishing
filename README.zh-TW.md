@@ -51,8 +51,7 @@ SEND_ACTIVATION_HINTS=false  # 實驗性的 WM_ACTIVATE/WM_SETFOCUS 提示
 
 ### 介面語言
 
-系統匣選單、系統匣提示與預覽視窗標題使用獨立的介面語言，與遊戲視窗語言
-映射無關：
+系統匣選單與系統匣提示使用獨立的介面語言，與遊戲視窗語言映射無關：
 
 ```env
 UI_LANGUAGE=auto   # auto、en、zh-CN、zh-TW

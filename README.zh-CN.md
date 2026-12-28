@@ -17,7 +17,7 @@ uv run run.py
 
 托盘菜单默认跟随系统语言，也可在菜单中切换 English、简体中文或繁體中文。
 
-## 运作流程
+## 运行流程
 
 Runtime 每轮只捕获一次完整 client frame，状态机再按需触发 Detector：
 
@@ -25,7 +25,7 @@ Runtime 每轮只捕获一次完整 client frame，状态机再按需触发 Dete
 bar
 ├─ 找到   → fish-area segments → marker → LEFT / RIGHT / RELEASE
 └─ 未找到或证据不完整 → result → hook
-                         │        └─ 按排程点击 F
+                         │        └─ 按计划点击 F
                          └─ 点击 ESC，3 秒内最多一次
 ```
 
@@ -43,11 +43,11 @@ INPUT_ASSIGNMENT=ad          # ad、arrows
 SEND_ACTIVATION_HINTS=false  # 实验性的 WM_ACTIVATE/WM_SETFOCUS 提示
 ```
 
-`sendmessage` 与 `postmessage` 可以对后台 HWND 发送消息，但游戏仍可能在非前景时主动忽略输入。`foreground` 会先激活游戏窗口，再使用 SendInput。
+`sendmessage` 与 `postmessage` 可以对后台 HWND 发送消息，但游戏仍可能在非前台时主动忽略输入。`foreground` 会先激活游戏窗口，再使用 SendInput。
 
 ### 界面语言
 
-托盘菜单、托盘提示和预览窗口标题使用独立的界面语言，与游戏窗口语言映射无关：
+托盘菜单和托盘提示使用独立的界面语言，与游戏窗口语言映射无关：
 
 ```env
 UI_LANGUAGE=auto   # auto、en、zh-CN、zh-TW
